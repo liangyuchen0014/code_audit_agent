@@ -1,0 +1,66 @@
+﻿generated_at,req_id,title,status,confidence,evidence,source_files,detail,target_root,model_name,input_tokens,cached_input_tokens,uncached_input_tokens,output_tokens,total_tokens,duration_sec,seed,markdown_path
+2026-03-25 12:52:18,HREI_1.11,内核时间片轮转调度初始化,implemented,high,代码中实现了时间片轮转调度初始化函数tsk_timesliceset，设置时间片值并开启调度开关,"[""src/kernel/core/tsk/do_tsk_rr_hook.c"", ""src/kernel/core/tsk/basic_mem_init.c"", ""src/kernel/core/tick/szos_score_tickannounce.c"", ""h/kernel/core/tsk/taskLib.h""]","在src/kernel/core/tsk/do_tsk_rr_hook.c文件中，实现了tsk_timesliceset函数（注释中称为szos_knl_timeslice），该函数专门用于内核时间片轮转调度初始化。函数功能包括：
+1. 设置时间片值：通过参数ticks设置sz_tsk_round_robin_slice变量
+2. 开启时间片轮转调度：当ticks>0时，设置sz_tsk_round_robin_on为TRUE
+3. 关闭调度：当ticks==0时，设置sz_tsk_round_robin_on为FALSE
+
+相关数据结构：
+- sz_tsk_round_robin_on：时间片轮转开关（BOOL类型）
+- sz_tsk_round_robin_slice：时间片长度（ULONG类型，默认值20）
+- tslice：任务控制块中的时间片计数器（UINT类型）
+
+时间片轮转调度逻辑在do_tsk_rr_hook函数中实现，该函数在系统时钟tick处理中被调用（src/kernel/core/tick/szos_score_tickannounce.c:75），实现任务时间片计数和轮转调度。",D:\All_Programs\embed_code_demo\code,deepseek-chat,106929,96768,10161,1814,108743,88.413,,C:\Users\qd_lh\Desktop\wirning-0323\代码走查智能体\generated\reports\agentic_search\result_md\20260325_125218_HREI_1.11.md
+2026-03-25 12:53:46,HREI_7.5,校验海明码,implemented,high,在 src/service/rvar/haimin_correct.c 中实现了完整的海明码校验功能，包括 haimin_check() 函数,"[""src/service/rvar/haimin_correct.c"", ""h/service/haimin_correct.h""]","代码库中实现了完整的海明码校验功能。主要证据包括：
+
+1. 在 src/service/rvar/haimin_correct.c 中实现了 haimin_check() 函数（第77-130行），该函数专门用于对海明码进行校验。函数签名与需求完全匹配：int haimin_check(struct HaiMin * pHMData, unsigned char * pos, unsigned int ran)。
+
+2. 校验功能包括：
+   - 计算当前代码段的海明码校验信息（第102-120行）
+   - 比较原始校验码和当前生成的校验码（第106行）
+   - 根据校验结果进行错误校正（第110-115行）
+   - 返回校验结果：OK（校验成功）或 ERROR（校验失败）（第122-129行）
+
+3. 支持完整的海明码算法实现：
+   - HaiMin8421() 函数：根据8位数据计算4位海明码校验位（第287-376行）
+   - HaiMinCalculate() 函数：将16位数据的两个4位校验位整合成一个字节（第268-278行）
+   - HaiMinCorrect() 函数：对海明码进行校正（第141-254行）
+
+4. 头文件 h/service/haimin_correct.h 中定义了相关的数据结构（HaiMin结构体）和函数原型，提供了完整的接口。
+
+5. 代码注释明确说明功能：""功能描述：对海明码进行校验""（第42行和第67行），与需求描述完全一致。
+
+该实现是完整的、可直接使用的海明码校验功能，包含初始化、校验、错误校正等完整流程。",D:\All_Programs\embed_code_demo\code,deepseek-chat,158470,146816,11654,1571,160041,77.873,,C:\Users\qd_lh\Desktop\wirning-0323\代码走查智能体\generated\reports\agentic_search\result_md\20260325_125346_HREI_7.5.md
+2026-03-25 12:55:04,HRF_1.1.3,保障任务切换的运行正确性,implemented,high,代码库包含完整的任务切换机制，包括上下文保存/恢复、调度算法、中断处理、任务锁定和浮点上下文管理。,"[""src/kernel/arch/bm3803/task.s"", ""src/kernel/core/tsk/szos_tsk_reschedule.c"", ""src/kernel/core/tsk/knlExit.c"", ""src/kernel/arch/bm3803/ext/hook.c"", ""src/kernel/core/tsk/szos_tsk_lock.c"", ""src/kernel/core/tsk/szos_tsk_unlock.c"", ""src/kernel/core/tsk/basic_mem_init.c""]","代码库实现了完整的任务切换机制，保障在各种场景下的运行正确性：
+
+1. **上下文保存与恢复**：
+   - `szos_ctx_save()` 和 `szos_ctx_restore()` 函数（在 task.s 中）负责保存和恢复完整的CPU寄存器上下文，包括PSR、WIM、TBR、Y寄存器等
+   - 支持SPARC架构的寄存器窗口管理
+
+2. **调度机制**：
+   - `szos_tsk_reschedule()` 函数实现任务重新调度，从就绪队列中选择最高优先级任务
+   - 就绪队列管理（`sz_tsk_readyq_head`）使用优先级队列
+   - 支持时间片轮转调度（`do_tsk_rr_hook.c`）
+
+3. **中断处理与任务切换**：
+   - `isr_exit()` 在中断退出时检查是否需要任务切换
+   - `szos_score_exit()` 在退出内核态时处理任务切换
+   - 中断嵌套计数（`szos_itp_cnt`）管理
+
+4. **任务锁定机制**：
+   - `tsk_lock()` 和 `tsk_unlock()` 提供任务抢占锁，防止在临界区被切换
+   - 使用 `lockCnt` 计数器支持嵌套锁定
+
+5. **浮点上下文管理**：
+   - `tsk_swap_hook()` 在任务切换时保存和恢复浮点协处理器上下文
+   - 为浮点任务分配专门的浮点上下文空间
+
+6. **就绪队列管理**：
+   - 完整的就绪队列初始化和管理（`basic_mem_init.c`）
+   - 支持任务从就绪队列的添加、移除和重新排序
+
+7. **各种场景处理**：
+   - 中断环境下的任务操作限制检查
+   - 内核工作队列机制处理异步操作
+   - 任务重启、延迟、挂起/恢复等操作的切换正确性保障
+
+这些机制共同确保了在各种场景（中断、临界区、浮点操作、优先级变化等）下任务切换的正确性。",D:\All_Programs\embed_code_demo\code,deepseek-chat,205979,188480,17499,2200,208179,104.852,,C:\Users\qd_lh\Desktop\wirning-0323\代码走查智能体\generated\reports\agentic_search\result_md\20260325_125504_HRF_1.1.3.md

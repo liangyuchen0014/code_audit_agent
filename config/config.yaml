@@ -1,0 +1,10 @@
+req_doc_path: "D:\\All_Programs\\embed_code_demo\\系统软件需求规格说明.doc"
+source_dirs:
+  - "D:\\All_Programs\\embed_code_demo\\code\\src"
+
+llm_settings:
+  api_key: "sk-299c8abe3f1a49938431de635880b288"
+  model: "deepseek-chat"
+  base_url: "https://api.deepseek.com"
+  temperature: 1
+  system_prompt: "你是DeepSeek，你的工作是对代码静态分析结果进行检查，并对需求-代码一致性进行分析。"

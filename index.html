@@ -1,0 +1,1243 @@
+<!DOCTYPE html>
+<!-- Copyright (c) 2026-2036 BJSASC. -->
+<html lang='zh-CN'>
+
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>代码智能审查工具</title>
+  <!-- 引入Bootstrap CSS框架，用于快速构建响应式界面 -->
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet"
+    integrity="sha384-QWTKZyjpPEjISv5WaRU9OFeRpok6YctnYmDr5pNlyT2bRjXh0JMhjY6hW+ALEwIH" crossorigin="anonymous">
+  <!-- 引入自定义样式文件 -->
+  <link rel="stylesheet" href="styles.css">
+</head>
+
+
+  <body>
+  <!-- ===== 页面顶部横条（T结构） ===== -->
+  <header class="top-header">
+    <div class="header-left">
+      <img class="header-logo" src="logo_icon.svg" alt="Logo">
+      <div class="header-brand-text">
+        <span class="header-title">观澜</span>
+        <span class="header-subtitle">SMARTINSIGHT</span>
+      </div>
+      <span class="header-appname">代码智能审查工具</span>
+    </div>
+    <div class="header-right">
+      <span class="user-info">当前用户：admin</span>
+    </div>
+  </header>
+  <!-- ===== 全局三栏布局 ===== -->
+  <div class="app-layout">
+
+    <!-- ========== 左侧导航栏 ========== -->
+    <!-- 固定宽度的侧边栏，包含应用Logo、项目信息、导航菜单和快捷操作 -->
+    <aside class="sidebar">
+      <!-- 顶部品牌已移至横条，左侧品牌与状态信息移除 -->
+
+      <!-- 导航列表 -->
+      <nav class="nav-list">
+
+        <!-- 参数配置 -->
+        <a class="nav-item active" data-nav="config" href="#">
+          <i class="fa-solid fa-pen-to-square"></i>
+          <span>参数配置</span>
+          <span class="nav-badge" id="nav-badge-config"></span>
+        </a>
+
+
+        <!-- 代码审查（包含子菜单） -->
+        <div class="nav-group" id="nav-group-static-review">
+          <div class="nav-group-header">
+            <i class="fa-solid fa-magnifying-glass-chart"></i>
+            <span>代码审查</span>
+          </div>
+          <div class="nav-group-children">
+            <a class="nav-item sub" data-nav="req-check" href="#">
+              <span>需求文档检查</span>
+              <span class="nav-badge" id="nav-badge-req-check"></span>
+            </a>
+            <a class="nav-item sub" data-nav="design-check" href="#">
+              <span>设计文档检查</span>
+              <span class="nav-badge" id="nav-badge-design-check"></span>
+            </a>
+            <a class="nav-item sub" data-nav="analysis" href="#">
+              <span>经验智能校验</span>
+              <span class="nav-badge" id="nav-badge-analysis"></span>
+            </a>
+            <a class="nav-item sub" data-nav="insight" href="#">
+              <span>工具扫描智判</span>
+              <span class="nav-badge" id="nav-badge-insight"></span>
+            </a>
+          </div>
+        </div>
+
+
+        <!-- 审查报告 -->
+        <a class="nav-item" data-nav="report" href="#">
+          <i class="fa-solid fa-file-export"></i>
+          <span>审查报告</span>
+          <span class="nav-badge" id="nav-badge-report"></span>
+        </a>
+
+
+        <!-- 经验管理 -->
+        <a class="nav-item" data-nav="library" href="#">
+          <i class="fa-solid fa-book-open-reader"></i>
+          <span>经验管理</span>
+          <span class="nav-badge" id="nav-badge-library"></span>
+        </a>
+
+        <!-- 系统管理 -->
+        <a class="nav-item" data-nav="sysadmin" href="#">
+          <i class="fa-solid fa-gear"></i>
+          <span>系统管理</span>
+          <span class="nav-badge" id="nav-badge-sysadmin"></span>
+        </a>
+      </nav>
+
+      <!-- 快捷信息摘要 -->
+      <!-- 显示当前配置的摘要信息，便于用户快速查看 -->
+      <div class="sidebar-summary">
+        <div class="summary-row">
+          <span>源码目录</span>
+          <strong id="source-count">0 项</strong>
+        </div>
+      </div>
+
+      <!-- 结果入口快捷操作 -->
+      <!-- 提供快速访问分析结果的链接 -->
+      <div class="sidebar-actions">
+        <a class="sidebar-btn disabled-link" id="open-report-link" href="#" target="_blank" rel="noreferrer">
+          <i class="fa-solid fa-arrow-up-right-from-square"></i> 打开 HTML 报告
+        </a>
+        <a class="sidebar-btn disabled-link" id="download-xml-link" href="#" download>
+          <i class="fa-solid fa-download"></i> 下载 XML 结果
+        </a>
+      </div>
+
+      <!-- 环境状态指示器 -->
+      <!-- 显示工具可用性和服务连接状态 -->
+      <div class="sidebar-env">
+        <div class="env-pill" id="environment-pill">
+          <i class="fa-solid fa-circle-notch fa-spin"></i> 环境检查中
+        </div>
+        <div class="env-pill muted" id="service-pill">
+          <i class="fa-solid fa-plug"></i> 本地服务未连接
+        </div>
+      </div>
+
+      <!-- 底部版本信息 -->
+      <div class="sidebar-footer">观澜 SmartInsight v2.0</div>
+    </aside>
+
+    <!-- ========== 中间主内容区 ========== -->
+    <!-- 动态内容区域，根据导航选择显示不同的功能面板 -->
+    <main class="main-content">
+      <!-- 顶部 Tab 栏 -->
+      <!-- 提供快速切换功能面板的Tab导航 -->
+      <header class="content-header">
+        <div class="tab-bar" id="static-review-tabbar" style="display:none">
+          <button class="tab" data-tab="req-check">
+            <i class="fa-solid fa-file-word"></i> 需求文档检查
+          </button>
+          <button class="tab" data-tab="design-check">
+            <i class="fa-solid fa-drafting-compass"></i> 设计文档检查
+          </button>
+          <button class="tab" data-tab="analysis">
+            <i class="fa-solid fa-magnifying-glass-code"></i> 经验智能校验
+          </button>
+          <button class="tab" data-tab="insight">
+            <i class="fa-solid fa-brain"></i> 工具扫描智判
+          </button>
+        </div>
+        <!-- 顶部状态信息已移除，具体信息由Agent框动态展示 -->
+      </header>
+
+      <!-- ===== Tab 面板: 参数配置 ===== -->
+      <!-- 参数配置主面板，包含多个可折叠的配置区块 -->
+      <section class="tab-panel active" id="panel-config">
+        <!-- 源代码配置区块 -->
+        <div class="panel-section collapsible collapsed">
+          <div class="section-title section-toggle" data-collapse-target="dir-output-body">
+            <div>
+              <h2>源代码配置</h2>
+            </div>
+            <i class="fa-solid fa-chevron-down section-collapse-icon"></i>
+          </div>
+          <div class="section-body" id="dir-output-body">
+            <div class="card-grid">
+              <div class="input-card">
+                <div class="card-title-row">
+                  <h3><i class="fa-solid fa-folder-open"></i> 源码目录</h3>
+                  <button class="btn-text" id="add-source-dir" type="button">
+                    <i class="fa-solid fa-plus"></i> 添加目录
+                  </button>
+                </div>
+                <div class="path-list" id="source-dir-list"></div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- 文档上传区域 -->
+        <div class="panel-section collapsible collapsed">
+          <div class="section-title section-toggle" data-collapse-target="doc-upload-body">
+            <div>
+              <h2><i class="fa-solid fa-file-lines"></i> 文档管理</h2>
+            </div>
+            <i class="fa-solid fa-chevron-down section-collapse-icon"></i>
+          </div>
+          <div class="section-body" id="doc-upload-body">
+            <div class="card-grid two-col">
+              <div class="input-card">
+                <div class="card-title-row">
+                  <h3><i class="fa-solid fa-file-word"></i> 需求文档</h3>
+                  <label class="btn-secondary doc-pick-btn">
+                    <i class="fa-solid fa-folder-open"></i> 选择文件
+                    <input type="file" id="req-doc-input" accept=".docx,.doc,.pdf" multiple hidden>
+                  </label>
+                </div>
+                <ul class="doc-file-list" id="req-doc-file-list"></ul>
+                <p class="doc-empty-hint" id="req-doc-empty">未选择文件</p>
+              </div>
+
+              <div class="input-card">
+                <div class="card-title-row">
+                  <h3><i class="fa-solid fa-drafting-compass"></i> 设计文档</h3>
+                  <label class="btn-secondary doc-pick-btn">
+                    <i class="fa-solid fa-folder-open"></i> 选择文件
+                    <input type="file" id="design-doc-input" accept=".docx,.doc,.pdf" multiple hidden>
+                  </label>
+                </div>
+                <ul class="doc-file-list" id="design-doc-file-list"></ul>
+                <p class="doc-empty-hint" id="design-doc-empty">未选择文件</p>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- 代码扫描报告配置区块 -->
+        <div class="panel-section collapsible collapsed">
+          <div class="section-title section-toggle" data-collapse-target="commercial-import-body">
+            <div>
+              <h2><i class="fa-solid fa-file-import"></i> 代码扫描报告配置</h2>
+            </div>
+            <i class="fa-solid fa-chevron-down section-collapse-icon"></i>
+          </div>
+          <div class="section-body" id="commercial-import-body">
+            <div class="input-card scan-import-row">
+              <div class="scan-import-flex">
+                <div class="scan-import-col">
+                  <label class="field-label" for="commercial-tool-select">
+                    <i class="fa-solid fa-toolbox"></i> 代码扫描工具类型
+                  </label>
+                  <select id="commercial-tool-select" class="text-input">
+                    <option value="coverity">Coverity</option>
+                    <option value="klocwork">Klocwork</option>
+                    <option value="specchecker">SpecChecker</option>
+                    <option value="rational-software-analyzer">Rational Software Analyzer</option>
+                    <option value="mccabe-qa">McCabe QA</option>
+                  </select>
+                </div>
+                <div class="scan-import-col">
+                  <label class="field-label" for="commercial-report-path">
+                    <i class="fa-solid fa-file-code"></i> 报告文件路径
+                  </label>
+                  <div class="report-path-row">
+                    <input id="commercial-report-path" class="text-input" type="text" autocomplete="off" placeholder="请输入报告绝对路径">
+                    <label class="btn-secondary report-browse-btn" title="浏览文件">
+                      <i class="fa-solid fa-folder-open"></i>
+                      <input type="file" id="commercial-report-path-picker" hidden>
+                    </label>
+                  </div>
+                </div>
+                <button class="btn-primary" id="import-commercial-report" type="button">
+                  <i class="fa-solid fa-file-import"></i> 导入报告
+                </button>
+              </div>
+            </div>
+            <div class="input-card mt-16">
+              <div class="card-title-row">
+                <h3><i class="fa-solid fa-folder-tree"></i> 代码扫描报告</h3>
+                
+              </div>
+              <ul class="scan-report-list" id="commercial-import-list"></ul>
+            </div>
+          </div>
+        </div>
+        <!-- 经验库配置区块 -->
+        <div class="panel-section collapsible collapsed">
+          <div class="section-title section-toggle" data-collapse-target="library-config-body">
+            <div>
+              <h2><i class="fa-solid fa-book-open-reader"></i> 经验库配置</h2>
+            </div>
+            <i class="fa-solid fa-chevron-down section-collapse-icon"></i>
+          </div>
+          <div class="section-body" id="library-config-body">
+            <div class="card-grid two-col">
+              <div class="input-card">
+                <label class="field-label" for="library-category-select">经验库类别</label>
+                <select id="library-category-select" class="text-input lib-multiselect" multiple size="5">
+                  <option value="memory">内存安全</option>
+                  <option value="concurrency">并发</option>
+                  <option value="MISRA">MISRA</option>
+                  <option value="style">编码风格</option>
+                  <option value="custom">自定义</option>
+                </select>
+                <div id="library-category-tags" class="multi-select-tags"></div>
+              </div>
+              <div class="input-card">
+                <label class="field-label" for="library-severity-select">经验库严重度</label>
+                <select id="library-severity-select" class="text-input lib-multiselect" multiple size="4">
+                  <option value="high">高 (High)</option>
+                  <option value="medium">中 (Medium)</option>
+                  <option value="low">低 (Low)</option>
+                  <option value="info">提示 (Info)</option>
+                </select>
+                <div id="library-severity-tags" class="multi-select-tags"></div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="panel-section">
+          <div class="action-bar">
+            <button class="btn-primary" id="start-code-review" type="button">
+              <i class="fa-solid fa-magnifying-glass-chart"></i> 开始代码审查
+            </button>
+          </div>
+        </div>
+      </section>
+
+      <!-- ===== Tab 面板: 经验管理 ===== -->
+      <section class="tab-panel" id="panel-library">
+
+        <!-- 经验库管理区 -->
+        <div class="panel-section">
+          <div class="section-title">
+            <div>
+              <h2><i class="fa-solid fa-book-open-reader"></i> 经验库管理</h2>
+              <p class="section-desc">管理代码审查经验条目，用于源码合规检查</p>
+            </div>
+            <div class="action-bar">
+              <button class="btn-primary" id="refresh-library" type="button">
+                <i class="fa-solid fa-rotate-right"></i> 刷新列表
+              </button>
+              <button class="btn-secondary" id="show-add-entry" type="button">
+                <i class="fa-solid fa-plus"></i> 新增条目
+              </button>
+              <span class="status-chip muted" id="library-count-chip">0 条</span>
+            </div>
+          </div>
+          <div class="summary-table-panel" id="library-table-panel">
+            <div class="summary-table-wrap">
+              <table class="summary-table">
+                <thead>
+                  <tr>
+                    <th>标题</th>
+                    <th>描述</th>
+                    <th>类别</th>
+                    <th>领域</th>
+                    <th>严重度</th>
+                    <th>操作建议</th>
+                    <th>操作</th>
+                  </tr>
+                </thead>
+                <tbody id="library-table-body">
+                  <tr><td colspan="7" class="empty-hint">暂无经验条目，点击"新增条目"添加</td></tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+
+        <!-- 添加/编辑条目表单（默认隐藏） -->
+        <div class="panel-section is-hidden" id="add-entry-section">
+          <div class="section-title">
+            <h2 id="entry-form-title"><i class="fa-solid fa-pen-to-square"></i> 新增经验条目</h2>
+          </div>
+          <div class="card-grid two-col">
+            <div class="input-card">
+              <label class="field-label" for="entry-title">标题</label>
+              <input id="entry-title" class="text-input" type="text" autocomplete="off" placeholder="经验条目标题">
+            </div>
+            <div class="input-card">
+              <label class="field-label" for="entry-category">类别</label>
+              <input id="entry-category" class="text-input" type="text" autocomplete="off" placeholder="例如：FPGA、C/C++、MISRA、内存安全">
+            </div>
+          </div>
+          <div class="card-grid two-col">
+            <div class="input-card mt-16">
+              <label class="field-label" for="entry-domain">领域</label>
+              <input id="entry-domain" class="text-input" type="text" autocomplete="off" placeholder="例如：嵌入式系统、安全编码、并发编程">
+            </div>
+            <div class="input-card mt-16">
+              <label class="field-label" for="entry-severity">严重度</label>
+              <select id="entry-severity" class="text-input">
+                <option value="high">高 (High)</option>
+                <option value="medium" selected>中 (Medium)</option>
+                <option value="low">低 (Low)</option>
+                <option value="info">提示 (Info)</option>
+              </select>
+            </div>
+          </div>
+          <div class="input-card mt-16">
+            <label class="field-label" for="entry-description">描述</label>
+            <textarea id="entry-description" class="text-input" rows="3" placeholder="描述此条经验规则的含义和背景"></textarea>
+          </div>
+          <div class="input-card mt-16">
+            <label class="field-label" for="entry-check-pattern">检查关键点</label>
+            <textarea id="entry-check-pattern" class="text-input" rows="3" placeholder="描述应检查代码中的哪些特征或模式"></textarea>
+          </div>
+          <div class="input-card mt-16">
+            <label class="field-label" for="entry-suggestion">操作建议</label>
+            <textarea id="entry-suggestion" class="text-input" rows="3" placeholder="发现违反此规则时的修改建议"></textarea>
+          </div>
+          <div class="action-bar mt-16">
+            <button class="btn-primary" id="save-entry" type="button">
+              <i class="fa-solid fa-floppy-disk"></i> 保存条目
+            </button>
+            <button class="btn-secondary" id="cancel-entry" type="button">
+              <i class="fa-solid fa-xmark"></i> 取消
+            </button>
+          </div>
+        </div>
+      </section>
+
+      <!-- ===== Tab 面板: 经验智能校验 ===== -->
+      <section class="tab-panel" id="panel-analysis">
+        <div class="panel-section">
+          <div class="section-title">
+            <h2><i class="fa-solid fa-magnifying-glass-code"></i> 经验智能校验</h2>
+            <p class="section-desc">对配置的源码目录逐文件调用大模型，按经验库条目检查代码规范符合情况</p>
+          </div>
+          <div class="action-bar">
+            <button class="btn-primary" id="run-experience-check" type="button">
+              <i class="fa-solid fa-play"></i> 开始校验
+            </button>
+          </div>
+
+          <!-- 校验结果：按经验库条目展示 -->
+          <div class="exp-result-panel is-hidden" id="experience-result-panel">
+            <div class="exp-result-header">
+              <h3><i class="fa-solid fa-list-check"></i> 校验结果（按经验库条目）</h3>
+              <span class="status-chip muted" id="experience-result-meta">等待生成</span>
+            </div>
+            <div id="experience-result-body"></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ===== Tab 面板: 报告导出 ===== -->
+      <section class="tab-panel" id="panel-report">
+        <div class="panel-section">
+          <div class="section-title">
+            <h2>统一报告查看与导出</h2>
+            <p class="section-desc">查看三工具统一结果摘要，并访问 cppcheck 原始 HTML 报告</p>
+          </div>
+
+          <div class="report-links-card">
+            <div class="report-link-item">
+              <div class="report-icon analysis"><i class="fa-solid fa-chart-bar"></i></div>
+              <div>
+                <h3>统一分析报告</h3>
+                <p>聚合 cppcheck、clang-tidy、flawfinder 的统一 HTML 报告</p>
+              </div>
+              <a class="btn-primary disabled-link" id="open-report-link-2" href="#" target="_blank" rel="noreferrer">
+                <i class="fa-solid fa-arrow-up-right-from-square"></i> 打开报告
+              </a>
+            </div>
+            <div class="report-link-item">
+              <div class="report-icon xml"><i class="fa-solid fa-file-code"></i></div>
+              <div>
+                <h3>XML 结果文件</h3>
+                <p>结构化的 cppcheck 分析结果文件</p>
+              </div>
+              <a class="btn-secondary disabled-link" id="download-xml-link-2" href="#" download>
+                <i class="fa-solid fa-download"></i> 下载 XML
+              </a>
+            </div>
+          </div>
+
+          <!-- 执行摘要 -->
+          <div class="metrics-card">
+            <h3>执行摘要</h3>
+            <div class="metrics-grid">
+              <div class="metric-item">
+                <div class="metric-icon-box analysis"><i class="fa-solid fa-gears"></i></div>
+                <div>
+                  <dt>Cppcheck</dt>
+                  <dd id="analysis-status">未开始</dd>
+                </div>
+              </div>
+              <div class="metric-item">
+                <div class="metric-icon-box report"><i class="fa-solid fa-file-export"></i></div>
+                <div>
+                  <dt>HTML 导出</dt>
+                  <dd id="report-status">未开始</dd>
+                </div>
+              </div>
+              <div class="metric-item">
+                <div class="metric-icon-box insight"><i class="fa-solid fa-brain"></i></div>
+                <div>
+                  <dt>智能分析</dt>
+                  <dd id="filter-status">未开始</dd>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div class="summary-table-panel is-hidden" id="unified-summary-panel">
+            <div class="summary-table-header">
+              <div>
+                <h3>统一结果摘要</h3>
+              </div>
+              <span class="status-chip muted" id="unified-summary-meta">等待生成</span>
+            </div>
+            <div class="summary-table-wrap">
+              <table class="summary-table">
+                <thead>
+                  <tr>
+                    <th>工具</th>
+                    <th>问题数</th>
+                    <th>说明</th>
+                  </tr>
+                </thead>
+                <tbody id="unified-tool-summary-body"></tbody>
+              </table>
+            </div>
+          </div>
+
+          <div class="summary-table-panel is-hidden" id="unified-issues-panel">
+            <div class="summary-table-header">
+              <div>
+                <h3>统一问题列表</h3>
+              </div>
+              <span class="status-chip muted" id="unified-issues-meta">等待生成</span>
+            </div>
+            <div class="summary-table-wrap">
+              <table class="summary-table">
+                <thead>
+                  <tr>
+                    <th>工具</th>
+                    <th>严重级别</th>
+                    <th>规则</th>
+                    <th>位置</th>
+                    <th>分类</th>
+                    <th>说明</th>
+                  </tr>
+                </thead>
+                <tbody id="unified-issues-body"></tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ===== Tab 面板: 工具扫描智判 ===== -->
+      <section class="tab-panel" id="panel-insight">
+        <div class="panel-section">
+          <div class="section-title">
+            <h2>工具扫描智判</h2>
+            <p class="section-desc">对各工具扫描报告进行问题归并与智能研判</p>
+          </div>
+
+          <div class="input-card">
+            <label class="field-label">
+              <i class="fa-solid fa-file-code"></i> 已导入的扫描报告路径
+            </label>
+            <ul class="scan-report-list insight-report-list" id="insight-report-path-list">
+              <li class="doc-empty-hint" id="insight-report-empty">暂无导入报告，请先在参数配置页导入代码扫描报告</li>
+            </ul>
+            <div class="action-bar mt-16">
+              <button class="btn-primary" id="run-intelligent-analysis" type="button">
+                <i class="fa-solid fa-wand-magic-sparkles"></i> 智能分析
+              </button>
+            </div>
+          </div>
+
+          <!-- 统计表 -->
+          <div class="summary-table-panel is-hidden" id="issue-summary-panel">
+            <div class="summary-table-header">
+              <div>
+                <h3>问题归并统计表</h3>
+              </div>
+              <span class="status-chip muted" id="issue-summary-meta">等待生成</span>
+            </div>
+            <div class="summary-table-wrap">
+              <table class="summary-table">
+                <thead>
+                  <tr>
+                    <th>Defect ID</th>
+                    <th>Severity</th>
+                    <th>次数</th>
+                    <th>CWE</th>
+                    <th>问题说明</th>
+                  </tr>
+                </thead>
+                <tbody id="issue-summary-body"></tbody>
+              </table>
+            </div>
+          </div>
+
+          <!-- LLM 输出 -->
+          <div class="analysis-result-card is-hidden" id="analysis-result-card">
+            <div class="section-title compact">
+              <h3><i class="fa-solid fa-robot"></i> 智能研判结论</h3>
+            </div>
+            <div class="analysis-result-content" id="analysis-result"></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ===== Tab 面板: 需求一致性校验 ===== -->
+      <!-- ===== Tab 面板: 需求检查 ===== -->
+      <section class="tab-panel" id="panel-req-check">
+        <!-- 检查文档列表 -->
+        <div class="panel-section">
+          <div class="input-card">
+            <div class="card-title-row">
+              <h3><i class="fa-solid fa-file-word"></i> 需求文档列表</h3>
+            </div>
+            <ul class="doc-file-list" id="req-check-doc-list"></ul>
+            <p class="doc-empty-hint" id="req-check-doc-empty">暂无需求文档，请先在参数配置页的“文档管理”中添加</p>
+            <div class="action-bar mt-16">
+              <button class="btn-primary" id="btn-parse-req" type="button">
+                <i class="fa-solid fa-wand-magic-sparkles"></i> 启动需求解析
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <!-- 需求条目展示 -->
+        <div class="panel-section is-hidden" id="req-items-section">
+          <div class="section-title">
+            <div>
+              <h2><i class="fa-solid fa-sitemap"></i> 需求条目</h2>
+              <p class="section-desc" id="req-total-info">共解析出 0 个需求条目</p>
+            </div>
+            <div class="action-bar">
+              <button class="btn-primary" id="start-consistency-check" type="button" disabled>
+                <i class="fa-solid fa-play"></i> 开始一致性校验
+              </button>
+              <span class="status-chip muted" id="req-selected-chip">已选 0 条</span>
+            </div>
+          </div>
+          <div class="req-category-list" id="req-category-list"></div>
+        </div>
+
+        <!-- 校验结果 -->
+        <div class="panel-section is-hidden" id="req-result-section">
+          <div class="section-title">
+            <div>
+              <h2><i class="fa-solid fa-chart-column"></i> 校验结果</h2>
+              <p class="section-desc" id="req-result-summary-text"></p>
+            </div>
+            <div class="req-result-stats" id="req-result-stats"></div>
+          </div>
+          <div class="req-result-list" id="req-result-list"></div>
+        </div>
+      </section>
+
+      <!-- ===== Tab 面板: 设计检查 ===== -->
+      <section class="tab-panel" id="panel-design-check">
+        <!-- 检查文档列表 -->
+        <div class="panel-section">
+          <div class="section-title">
+            <div>
+              <h2><i class="fa-solid fa-list-check"></i> 检查文档列表</h2>
+              <p class="section-desc">设计文档列表内容与参数配置保持同步</p>
+            </div>
+          </div>
+          <div class="input-card">
+            <div class="card-title-row">
+              <h3><i class="fa-solid fa-drafting-compass"></i> 设计文档列表</h3>
+            </div>
+            <ul class="doc-file-list" id="design-check-doc-list"></ul>
+            <p class="doc-empty-hint" id="design-check-doc-empty">暂无设计文档，请先在参数配置页的“文档管理”中添加</p>
+          </div>
+          <div class="action-bar mt-16">
+            <button class="btn-primary" id="btn-parse-design" type="button">
+              <i class="fa-solid fa-wand-magic-sparkles"></i> 启动设计解析
+            </button>
+          </div>
+        </div>
+
+        <!-- 解析进度 -->
+        <div class="progress-card slim is-hidden" id="design-parse-progress-card">
+          <div class="progress-topline">
+            <span id="design-parse-label">解析进度：等待开始</span>
+            <strong id="design-parse-value">0%</strong>
+          </div>
+          <div class="progress-track">
+            <div class="progress-fill" id="design-parse-fill"></div>
+          </div>
+          <div class="log-console compact" id="design-parse-log"></div>
+        </div>
+
+        <!-- 设计条目展示 -->
+        <div class="panel-section is-hidden" id="design-items-section">
+          <div class="section-title">
+            <div>
+              <h2><i class="fa-solid fa-sitemap"></i> 设计条目</h2>
+              <p class="section-desc" id="design-total-info">共解析出 0 个设计条目</p>
+            </div>
+            <div class="action-bar">
+              <button class="btn-primary" id="start-design-check" type="button" disabled>
+                <i class="fa-solid fa-play"></i> 开始设计校验
+              </button>
+              <span class="status-chip muted" id="design-selected-chip">已选 0 条</span>
+            </div>
+          </div>
+          <div class="req-category-list" id="design-category-list"></div>
+        </div>
+
+        <!-- 设计校验进度 -->
+        <div class="progress-card slim" id="design-check-progress-card" style="display:none">
+          <div class="progress-topline">
+            <span id="design-check-label">校验进度：等待开始</span>
+            <strong id="design-check-value">0%</strong>
+          </div>
+          <div class="progress-track">
+            <div class="progress-fill" id="design-check-fill"></div>
+          </div>
+          <div class="log-console compact" id="design-check-log"></div>
+        </div>
+
+        <!-- 设计校验结果 -->
+        <div class="panel-section is-hidden" id="design-result-section">
+          <div class="section-title">
+            <div>
+              <h2><i class="fa-solid fa-chart-column"></i> 校验结果</h2>
+              <p class="section-desc" id="design-result-summary-text"></p>
+            </div>
+            <div class="req-result-stats" id="design-result-stats"></div>
+          </div>
+          <div class="req-result-list" id="design-result-list"></div>
+        </div>
+      </section>
+
+      <!-- ===== Tab 面板: 系统管理 ===== -->
+      <section class="tab-panel" id="panel-sysadmin">
+
+        <!-- 顶部主 Tab 栏 -->
+        <div class="sa-main-tabbar">
+          <button class="sa-main-tab active" data-sa-tab="sa-tab-users">
+            <i class="fa-solid fa-users"></i> 用户管理
+          </button>
+          <button class="sa-main-tab" data-sa-tab="sa-tab-models">
+            <i class="fa-solid fa-microchip"></i> 模型管理
+          </button>
+        </div>
+
+        <!-- ── 用户管理 Tab ── -->
+        <div class="sa-main-panel active" id="sa-tab-users">
+          <!-- 内部 Tab 切换：用户 / 角色 -->
+          <div class="sysadmin-inner-tabbar">
+            <button class="sysadmin-tab active" data-inner-tab="sa-users-tab">
+              <i class="fa-solid fa-user-group"></i> 用户列表
+            </button>
+            <button class="sysadmin-tab" data-inner-tab="sa-roles-tab">
+              <i class="fa-solid fa-user-shield"></i> 权限角色
+            </button>
+          </div>
+
+          <!-- 用户列表 -->
+          <div class="sysadmin-inner-panel active" id="sa-users-tab">
+            <div class="panel-section">
+              <div class="section-title">
+                <div>
+                  <h2><i class="fa-solid fa-users"></i> 用户列表</h2>
+                  <p class="section-desc">管理系统用户账号及其关联角色</p>
+                </div>
+                <div class="action-bar">
+                  <button class="btn-primary" id="sa-add-user-btn" type="button">
+                    <i class="fa-solid fa-plus"></i> 新增用户
+                  </button>
+                </div>
+              </div>
+              <!-- 新增/编辑用户表单 -->
+              <div class="input-card is-hidden" id="sa-user-form-card">
+                <h3 class="form-sub-title" id="sa-user-form-title"><i class="fa-solid fa-pen-to-square"></i> 新增用户</h3>
+                <div class="card-grid two-col">
+                  <div class="input-card">
+                    <label class="field-label" for="sa-user-username">用户名</label>
+                    <input id="sa-user-username" class="text-input" type="text" autocomplete="off" placeholder="登录用户名">
+                  </div>
+                  <div class="input-card">
+                    <label class="field-label" for="sa-user-realname">姓名</label>
+                    <input id="sa-user-realname" class="text-input" type="text" autocomplete="off" placeholder="真实姓名">
+                  </div>
+                </div>
+                <div class="card-grid two-col">
+                  <div class="input-card mt-16">
+                    <label class="field-label" for="sa-user-password">密码</label>
+                    <input id="sa-user-password" class="text-input" type="password" autocomplete="new-password" placeholder="登录密码">
+                  </div>
+                  <div class="input-card mt-16">
+                    <label class="field-label" for="sa-user-role">角色</label>
+                    <select id="sa-user-role" class="text-input">
+                      <option value="admin">管理员</option>
+                      <option value="reviewer" selected>代码审查员</option>
+                      <option value="viewer">只读访客</option>
+                    </select>
+                  </div>
+                </div>
+                <div class="input-card mt-16">
+                  <label class="field-label" for="sa-user-email">邮箱</label>
+                  <input id="sa-user-email" class="text-input" type="email" autocomplete="off" placeholder="联系邮箱（可选）">
+                </div>
+                <div class="action-bar mt-16">
+                  <button class="btn-primary" id="sa-user-save-btn" type="button">
+                    <i class="fa-solid fa-floppy-disk"></i> 保存
+                  </button>
+                  <button class="btn-secondary" id="sa-user-cancel-btn" type="button">
+                    <i class="fa-solid fa-xmark"></i> 取消
+                  </button>
+                </div>
+              </div>
+              <!-- 用户表格 -->
+              <div class="summary-table-panel" id="sa-user-table-panel">
+                <div class="summary-table-wrap">
+                  <table class="summary-table">
+                    <thead>
+                      <tr>
+                        <th>用户名</th><th>姓名</th><th>角色</th><th>邮箱</th><th>状态</th><th>操作</th>
+                      </tr>
+                    </thead>
+                    <tbody id="sa-user-table-body">
+                      <tr><td colspan="6" class="empty-hint">暂无用户数据</td></tr>
+                    </tbody>
+                  </table>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- 权限角色 -->
+          <div class="sysadmin-inner-panel" id="sa-roles-tab">
+            <div class="panel-section">
+              <div class="section-title">
+                <div>
+                  <h2><i class="fa-solid fa-user-shield"></i> 权限角色</h2>
+                  <p class="section-desc">定义角色及其对应的功能权限</p>
+                </div>
+                <div class="action-bar">
+                  <button class="btn-primary" id="sa-add-role-btn" type="button">
+                    <i class="fa-solid fa-plus"></i> 新增角色
+                  </button>
+                </div>
+              </div>
+              <!-- 新增/编辑角色表单 -->
+              <div class="input-card is-hidden" id="sa-role-form-card">
+                <h3 class="form-sub-title" id="sa-role-form-title"><i class="fa-solid fa-pen-to-square"></i> 新增角色</h3>
+                <div class="card-grid two-col">
+                  <div class="input-card">
+                    <label class="field-label" for="sa-role-name">角色名称</label>
+                    <input id="sa-role-name" class="text-input" type="text" autocomplete="off" placeholder="如：审查员">
+                  </div>
+                  <div class="input-card">
+                    <label class="field-label" for="sa-role-code">角色代码</label>
+                    <input id="sa-role-code" class="text-input" type="text" autocomplete="off" placeholder="如：reviewer">
+                  </div>
+                </div>
+                <div class="input-card mt-16">
+                  <label class="field-label">权限项</label>
+                  <div class="sa-perm-grid">
+                    <label class="sa-perm-item"><input type="checkbox" value="config" checked> 参数配置</label>
+                    <label class="sa-perm-item"><input type="checkbox" value="review" checked> 代码审查</label>
+                    <label class="sa-perm-item"><input type="checkbox" value="report" checked> 审查报告</label>
+                    <label class="sa-perm-item"><input type="checkbox" value="library" checked> 经验管理</label>
+                    <label class="sa-perm-item"><input type="checkbox" value="sysadmin"> 系统管理</label>
+                  </div>
+                </div>
+                <div class="action-bar mt-16">
+                  <button class="btn-primary" id="sa-role-save-btn" type="button">
+                    <i class="fa-solid fa-floppy-disk"></i> 保存
+                  </button>
+                  <button class="btn-secondary" id="sa-role-cancel-btn" type="button">
+                    <i class="fa-solid fa-xmark"></i> 取消
+                  </button>
+                </div>
+              </div>
+              <!-- 角色表格 -->
+              <div class="summary-table-panel" id="sa-role-table-panel">
+                <div class="summary-table-wrap">
+                  <table class="summary-table">
+                    <thead>
+                      <tr>
+                        <th>角色名称</th><th>角色代码</th><th>权限项</th><th>操作</th>
+                      </tr>
+                    </thead>
+                    <tbody id="sa-role-table-body">
+                      <tr><td colspan="4" class="empty-hint">暂无角色数据</td></tr>
+                    </tbody>
+                  </table>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- ── 模型管理 Tab ── -->
+        <div class="sa-main-panel" id="sa-tab-models">
+          <div class="panel-section">
+            <div class="section-title">
+              <div>
+                <h2><i class="fa-solid fa-microchip"></i> 模型管理</h2>
+                <p class="section-desc">配置系统可用大模型列表及当前使用的模型</p>
+              </div>
+              <div class="action-bar">
+                <button class="btn-primary" id="sa-add-model-btn" type="button">
+                  <i class="fa-solid fa-plus"></i> 添加模型
+                </button>
+              </div>
+            </div>
+
+            <!-- 当前使用模型 -->
+            <div class="input-card sa-current-model-card">
+              <div class="card-title-row">
+                <h3><i class="fa-solid fa-circle-dot" style="color:#34d399"></i> 当前使用模型</h3>
+              </div>
+              <div class="sa-current-model-row">
+                <select id="sa-active-model-select" class="text-input sa-active-model-select">
+                  <option value="">— 请选择 —</option>
+                </select>
+                <button class="btn-primary" id="sa-set-active-model-btn" type="button">
+                  <i class="fa-solid fa-check"></i> 设为当前
+                </button>
+              </div>
+              <p class="sa-active-model-desc" id="sa-active-model-desc">未选择</p>
+            </div>
+
+            <!-- 新增/编辑模型表单 -->
+            <div class="input-card is-hidden mt-16" id="sa-model-form-card">
+              <h3 class="form-sub-title" id="sa-model-form-title"><i class="fa-solid fa-pen-to-square"></i> 添加模型</h3>
+              <div class="card-grid two-col">
+                <div class="input-card">
+                  <label class="field-label" for="sa-model-name">模型名称</label>
+                  <input id="sa-model-name" class="text-input" type="text" autocomplete="off" placeholder="如：GPT-4o">
+                </div>
+                <div class="input-card">
+                  <label class="field-label" for="sa-model-provider">供应商</label>
+                  <select id="sa-model-provider" class="text-input">
+                    <option value="openai">OpenAI</option>
+                    <option value="azure">Azure OpenAI</option>
+                    <option value="deepseek">DeepSeek</option>
+                    <option value="qwen">通义千问</option>
+                    <option value="wenxin">文心一言</option>
+                    <option value="local">本地部署</option>
+                    <option value="other">其他</option>
+                  </select>
+                </div>
+              </div>
+              <div class="card-grid two-col">
+                <div class="input-card mt-16">
+                  <label class="field-label" for="sa-model-api-base">API 地址</label>
+                  <input id="sa-model-api-base" class="text-input" type="text" autocomplete="off" placeholder="https://api.openai.com/v1">
+                </div>
+                <div class="input-card mt-16">
+                  <label class="field-label" for="sa-model-api-key">API Key</label>
+                  <input id="sa-model-api-key" class="text-input" type="password" autocomplete="off" placeholder="sk-...">
+                </div>
+              </div>
+              <div class="card-grid two-col">
+                <div class="input-card mt-16">
+                  <label class="field-label" for="sa-model-model-id">Model ID</label>
+                  <input id="sa-model-model-id" class="text-input" type="text" autocomplete="off" placeholder="如：gpt-4o">
+                </div>
+                <div class="input-card mt-16">
+                  <label class="field-label" for="sa-model-max-tokens">最大 Token 数</label>
+                  <input id="sa-model-max-tokens" class="text-input" type="number" min="1" max="128000" placeholder="如：4096">
+                </div>
+              </div>
+              <div class="input-card mt-16">
+                <label class="field-label" for="sa-model-remark">备注说明</label>
+                <textarea id="sa-model-remark" class="text-input" rows="2" placeholder="可选：使用场景、注意事项等"></textarea>
+              </div>
+              <div class="action-bar mt-16">
+                <button class="btn-primary" id="sa-model-save-btn" type="button">
+                  <i class="fa-solid fa-floppy-disk"></i> 保存
+                </button>
+                <button class="btn-secondary" id="sa-model-cancel-btn" type="button">
+                  <i class="fa-solid fa-xmark"></i> 取消
+                </button>
+                <button class="btn-secondary" id="sa-model-test-btn" type="button">
+                  <i class="fa-solid fa-plug-circle-check"></i> 连接测试
+                </button>
+              </div>
+            </div>
+
+            <!-- 模型列表 -->
+            <div class="sa-model-list" id="sa-model-list">
+              <p class="doc-empty-hint" id="sa-model-empty">暂未配置任何模型，点击"添加模型"开始配置</p>
+            </div>
+          </div>
+        </div>
+
+      </section>
+    </main>
+
+    <!-- ========== 右侧进度面板 ========== -->
+    <aside class="progress-sidebar">
+      <div class="progress-sidebar-header">
+        <h3 id="sidebar-pipeline-title"><i class="fa-solid fa-list-check"></i> 多智能体分析流水线</h3>
+      </div>
+
+      <!-- 主流水线（代码审查/扫描智判等页面） -->
+      <div class="agent-pipeline" id="main-agent-pipeline">
+        <!-- Agent 1: 参数配置 -->
+        <div class="agent-card active" id="agent-config" data-agent="config">
+          <div class="agent-avatar config">
+            <i class="fa-solid fa-pen-to-square"></i>
+          </div>
+          <div class="agent-info">
+            <div class="agent-name">
+              参数配置 Agent
+              <span class="agent-status-tag" id="agent-config-tag">进行中</span>
+            </div>
+            <div class="agent-desc">校验参数完整性，准备分析环境</div>
+          </div>
+        </div>
+
+        <div class="agent-connector"><div class="connector-line"></div></div>
+
+        <!-- Agent 2: Cppcheck 分析 -->
+        <div class="agent-card" id="agent-analysis" data-agent="analysis">
+          <div class="agent-avatar analysis">
+            <i class="fa-solid fa-magnifying-glass-chart"></i>
+          </div>
+          <div class="agent-info">
+            <div class="agent-name">
+              静态分析 Agent
+              <span class="agent-status-tag" id="agent-analysis-tag">等待中</span>
+            </div>
+            <div class="agent-desc">运行多工具静态分析，识别代码缺陷</div>
+          </div>
+        </div>
+
+        <div class="agent-connector"><div class="connector-line"></div></div>
+
+        <!-- Agent 3: 报告导出 -->
+        <div class="agent-card" id="agent-report" data-agent="report">
+          <div class="agent-avatar report">
+            <i class="fa-solid fa-file-export"></i>
+          </div>
+          <div class="agent-info">
+            <div class="agent-name">
+              报告查看 Agent
+              <span class="agent-status-tag" id="agent-report-tag">等待中</span>
+            </div>
+            <div class="agent-desc">生成并查看 HTML 可视化分析报告</div>
+          </div>
+        </div>
+
+        <div class="agent-connector"><div class="connector-line"></div></div>
+
+        <!-- Agent 4: 智能分析 -->
+        <div class="agent-card" id="agent-insight" data-agent="insight">
+          <div class="agent-avatar insight">
+            <i class="fa-solid fa-brain"></i>
+          </div>
+          <div class="agent-info">
+            <div class="agent-name">
+              智能研判 Agent
+              <span class="agent-status-tag" id="agent-insight-tag">等待中</span>
+            </div>
+            <div class="agent-desc">调用 LLM 深度分析漏洞与误报</div>
+          </div>
+        </div>
+
+        <div class="agent-connector"><div class="connector-line"></div></div>
+
+        <!-- Agent 5: 需求一致性校验 -->
+        <div class="agent-card" id="agent-requirement" data-agent="requirement">
+          <div class="agent-avatar requirement">
+            <i class="fa-solid fa-clipboard-check"></i>
+          </div>
+          <div class="agent-info">
+            <div class="agent-name">
+              需求实现校验 Agent
+              <span class="agent-status-tag" id="agent-requirement-tag">等待中</span>
+            </div>
+            <div class="agent-desc">校验需求条目与源码实现一致性</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- 经验智能校验 Agent 流水线（仅 analysis 页显示） -->
+      <div class="agent-pipeline" id="exp-check-agent-pipeline" style="display:none">
+        <div class="agent-card" id="agent-exp-check">
+          <div class="agent-avatar exp-check">
+            <i class="fa-solid fa-magnifying-glass-code"></i>
+          </div>
+          <div class="agent-info">
+            <div class="agent-name">
+              经验智能校验 Agent
+              <span class="agent-status-tag" id="experience-check-chip">等待中</span>
+            </div>
+            <div class="agent-desc">逐文件调用大模型，按经验库条目检查代码规范符合情况</div>
+            <div class="agent-progress">
+              <div class="agent-progress-line">
+                <span class="agent-progress-label" id="experience-progress-label">校验进度：等待开始</span>
+                <strong class="agent-progress-value" id="experience-progress-value">0%</strong>
+              </div>
+              <div class="agent-progress-track">
+                <div class="agent-progress-fill" id="experience-progress-fill"></div>
+              </div>
+            </div>
+            <div class="agent-realtime-log" id="experience-log"></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- 扫描智判 Agent 流水线（仅 insight 页显示） -->
+      <div class="agent-pipeline" id="insight-agent-pipeline" style="display:none">
+        <!-- Agent 1: 问题归并 -->
+        <div class="agent-card" id="agent-issue-merge">
+          <div class="agent-avatar analysis">
+            <i class="fa-solid fa-object-group"></i>
+          </div>
+          <div class="agent-info">
+            <div class="agent-name">
+              问题归并 Agent
+              <span class="agent-status-tag" id="agent-issue-merge-tag">等待中</span>
+            </div>
+            <div class="agent-desc">对不同工具的问题单进行统一理解和归并，形成标准问题列表与问题簇</div>
+            <div class="agent-prompt-hint"><i class="fa-solid fa-gear"></i> Prompt 配置：<code>prompt/agents_config.json</code></div>
+          </div>
+        </div>
+        <div class="agent-connector"><div class="connector-line"></div></div>
+        <!-- Agent 2: 智能研判 -->
+        <div class="agent-card" id="agent-intelligent-analysis">
+          <div class="agent-avatar insight">
+            <i class="fa-solid fa-wand-magic-sparkles"></i>
+          </div>
+          <div class="agent-info">
+            <div class="agent-name">
+              智能研判 Agent
+              <span class="agent-status-tag" id="agent-analysis-insight-tag">等待中</span>
+            </div>
+            <div class="agent-desc">基于标准化问题和问题簇，完成问题优先级研判、误报辅助分析和整改处置建议生成</div>
+            <div class="agent-progress">
+              <div class="agent-progress-line">
+                <span class="agent-progress-label" id="insight-progress-label">分析进度：等待开始</span>
+                <strong class="agent-progress-value" id="insight-progress-value">0%</strong>
+              </div>
+              <div class="agent-progress-track">
+                <div class="agent-progress-fill" id="insight-progress-fill"></div>
+              </div>
+            </div>
+            <div class="agent-prompt-hint"><i class="fa-solid fa-gear"></i> Prompt 配置：<code>prompt/agents_config.json</code></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- 需求/设计检查 Agent 流水线 -->
+      <div class="agent-pipeline" id="reqcheck-agent-pipeline" style="display:none">
+        <!-- Agent 1: 需求解析 -->
+        <div class="agent-card" id="agent-req-parse" data-agent="req-parse">
+          <div class="agent-avatar requirement">
+            <i class="fa-solid fa-list-check"></i>
+          </div>
+          <div class="agent-info">
+            <div class="agent-name">
+              需求解析 Agent
+              <span class="agent-status-tag" id="agent-req-parse-tag">等待中</span>
+            </div>
+            <div class="agent-desc">调用大模型逐文档解析，提取结构化需求树</div>
+            <div class="agent-progress">
+              <div class="agent-progress-line">
+                <span class="agent-progress-label" id="req-parse-label">解析进度：等待开始</span>
+                <strong class="agent-progress-value" id="req-parse-value">0%</strong>
+              </div>
+              <div class="agent-progress-track">
+                <div class="agent-progress-fill" id="req-parse-fill"></div>
+              </div>
+            </div>
+            <div class="agent-prompt-hint"><i class="fa-solid fa-gear"></i> Prompt 配置：<code>prompt/agents_config.json</code></div>
+          </div>
+        </div>
+
+        <div class="agent-connector"><div class="connector-line"></div></div>
+
+        <!-- Agent 2: 需求校验 -->
+        <div class="agent-card" id="agent-req-check" data-agent="req-check">
+          <div class="agent-avatar insight">
+            <i class="fa-solid fa-clipboard-check"></i>
+          </div>
+          <div class="agent-info">
+            <div class="agent-name">
+              需求校验 Agent
+              <span class="agent-status-tag" id="agent-req-check-tag">等待中</span>
+            </div>
+            <div class="agent-desc">校验源码是否完整实现了所选需求条目</div>
+            <div class="agent-progress">
+              <div class="agent-progress-line">
+                <span class="agent-progress-label" id="req-progress-label">校验进度：等待开始</span>
+                <strong class="agent-progress-value" id="req-progress-value">0%</strong>
+              </div>
+              <div class="agent-progress-track">
+                <div class="agent-progress-fill" id="req-progress-fill"></div>
+              </div>
+            </div>
+            <div class="agent-prompt-hint"><i class="fa-solid fa-gear"></i> Prompt 配置：<code>prompt/agents_config.json</code></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- 实时日志 -->
+      <div class="pipeline-log-section">
+        <h4><i class="fa-solid fa-terminal"></i> 实时日志</h4>
+        <div class="pipeline-log" id="pipeline-log"></div>
+      </div>
+
+      <!-- 流水线摘要 -->
+      <div class="pipeline-summary">
+        <div class="pipeline-summary-row">
+          <span>总体进度</span>
+          <strong id="pipeline-progress-text">0%</strong>
+        </div>
+        <div class="progress-track light">
+          <div class="progress-fill" id="pipeline-progress-fill"></div>
+        </div>
+        <div class="pipeline-summary-row mt-8">
+          <span>当前阶段</span>
+          <strong id="pipeline-stage-text">参数配置</strong>
+        </div>
+      </div>
+    </aside>
+  </div>
+
+  <!-- ===== 模板 ===== -->
+  <template id="path-row-template">
+    <div class="path-row">
+      <input class="path-input" type="text" autocomplete="off">
+      <button class="btn-icon remove-row" type="button" title="移除">
+        <i class="fa-solid fa-xmark"></i>
+      </button>
+    </div>
+  </template>
+
+  <template id="plugin-row-template">
+    <div class="plugin-row">
+      <label class="plugin-toggle">
+        <input class="plugin-enabled" type="checkbox">
+        <span class="plugin-name"></span>
+      </label>
+      <input class="plugin-path" type="text" autocomplete="off">
+      <button class="btn-text browse-plugin" type="button">选择 JSON</button>
+      <button class="btn-icon remove-plugin" type="button" title="移除">
+        <i class="fa-solid fa-xmark"></i>
+      </button>
+    </div>
+  </template>
+
+  <script src="/app.js" defer></script>
+</body>
+
+</html>
+
