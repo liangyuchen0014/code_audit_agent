@@ -12,10 +12,8 @@ from langchain.agents.structured_output import ToolStrategy
 from langchain_core.callbacks import get_usage_metadata_callback
 from langchain_core.messages import AIMessage, BaseMessage, HumanMessage, SystemMessage, ToolMessage
 
-from requirement_consistency_checker import ConsistencyResult, LLMSettings, load_llm_settings
-
-from langchain_agentic_search.artifacts import AgenticSearchRun
-from langchain_agentic_search.config import build_chat_model
+from langchain_agentic_search.artifacts import AgenticSearchRun, ConsistencyResult
+from langchain_agentic_search.config import LLMSettings, build_chat_model, load_llm_settings
 from langchain_agentic_search.filesystem import CodebaseExplorer, DEFAULT_SOURCE_EXTENSIONS
 from langchain_agentic_search.prompting import build_system_prompt, build_user_prompt
 from langchain_agentic_search.runtime_logging import AgentRunLogger

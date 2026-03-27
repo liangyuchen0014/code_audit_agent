@@ -64,3 +64,36 @@
    - 任务重启、延迟、挂起/恢复等操作的切换正确性保障
 
 这些机制共同确保了在各种场景（中断、临界区、浮点操作、优先级变化等）下任务切换的正确性。",D:\All_Programs\embed_code_demo\code,deepseek-chat,205979,188480,17499,2200,208179,104.852,,C:\Users\qd_lh\Desktop\wirning-0323\代码走查智能体\generated\reports\agentic_search\result_md\20260325_125504_HRF_1.1.3.md
+2026-03-27 18:57:27,REQ_FUNC_002,启动自检需求,partial,high,代码库包含系统健康监控和栈检查功能，但没有明确的启动自检序列,"[""service/yc/yc.c"", ""service/yc/yc-3803.c"", ""service/yc/yc-695.c"", ""bsp/usrConfig.c"", ""service/oom/oom.c"", ""service/rvar/haimin_correct.c""]","代码库中发现了与系统健康监控相关的实现，但未找到完整的启动自检序列：
+
+1. **系统健康监控**：
+   - `Sys_health` 变量用于记录系统健康状态，注释明确提到""启动时:路径执行健康字""
+   - `Sys_health_add()` 函数在系统出错时增加健康字计数
+   - 健康监控功能在多个模块中广泛使用，包括异常处理、任务管理、时钟管理等
+
+2. **栈使用检查**：
+   - `stack_used()` 函数检查栈空间使用情况
+   - `get_intStack_usedSize()` 和 `get_tskStack()` 函数分别检查中断栈和任务栈使用百分比
+   - 栈检查支持分段检查以提高效率
+
+3. **系统初始化**：
+   - `szos_init()` 函数在 `bsp/usrConfig.c` 中执行系统初始化
+   - 包括串口初始化、中断初始化、内存初始化、硬件初始化、时钟初始化等
+   - 但没有明确的启动自检步骤
+
+4. **数据完整性检查**：
+   - `oom_check()` 函数在 `service/oom/oom.c` 中执行校验和检查
+   - `haimin_check()` 函数在 `service/rvar/haimin_correct.c` 中执行海明码校验
+   - 这些是数据完整性检查，但不是启动时的系统自检
+
+5. **遥测功能**：
+   - `get_ycKey()` 和 `yc_get_key()` 函数提供系统遥测数据获取
+   - 可以获取异常计数、栈使用情况、系统健康字等信息
+
+**缺失部分**：
+- 没有明确的启动自检序列（Power-On Self Test, POST）
+- 没有硬件自检（如内存测试、CPU测试、外设测试等）
+- 没有启动时的完整性验证流程
+- 没有自检失败处理机制
+
+**结论**：代码库包含系统健康监控和运行时检查功能，这些功能可以支持启动后的系统状态监控，但没有实现完整的启动自检需求。健康监控功能是部分实现，但不是完整的启动自检序列。",D:\All_Programs\embed_code_demo\code\src,deepseek-chat,312826,287104,25722,2384,315210,126.638,,C:\Users\qd_lh\Desktop\wirning-0323\代码走查智能体\generated\reports\agentic_search\result_md\20260327_185727_REQ_FUNC_002.md

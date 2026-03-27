@@ -283,14 +283,10 @@ function setupMultiSelectTags() {
       activateTab("insight");
     }
 
-    // 5. 自动启动经验智能校验 Agent（经验库类别或严重度已配置）
-    if (hasExpConfig) {
-      setTimeout(() => runExperienceCheck(), 100);
-    }
-
-    // 6. 自动启动工具扫描智判 Agent（先合并报告，再运行研判）
+    // 5. 工具扫描智判仍保持自动启动；经验智能校验改为手动触发，
+    //    避免用户刚进入页面时按钮已被后台任务锁住。
     if (hasReports) {
-      const delay = hasExpConfig ? 200 : 100;
+      const delay = 100;
       setTimeout(async () => {
         await mergeUnifiedReport();
         await runUnifiedInsight();
@@ -1754,6 +1750,12 @@ function setupMultiSelectTags() {
     const card = document.getElementById("agent-exp-check");
 
     const sourceDirs = getPathValues("source-dir-list");
+    const seenLogLines = new Set();
+    const appendExperienceLog = (line) => {
+      if (!line || seenLogLines.has(line)) return;
+      seenLogLines.add(line);
+      appendLogLine(logContainer, line);
+    };
     if (!sourceDirs.length) {
       if (chip) { chip.textContent = "请先配置源码目录"; chip.className = "agent-status-tag error"; }
       return;
@@ -1762,24 +1764,64 @@ function setupMultiSelectTags() {
     if (logContainer) logContainer.innerHTML = "";
     if (chip) { chip.textContent = "校验中"; chip.className = "agent-status-tag running"; }
     if (card) { card.classList.remove("done", "error"); card.classList.add("active"); }
-    setText("experience-progress-label", "校验进度：提交请求");
+    setText("experience-progress-label", "校验进度：服务端执行中");
     setText("experience-progress-value", "5%");
     if (fill) fill.style.width = "5%";
     if (button) button.disabled = true;
+    appendExperienceLog("已提交校验请求，服务端正在逐文件调用模型，完成前按钮会保持禁用。");
+    console.info("[experience-check] request start", {
+      sourceDirs,
+      startedAt: new Date().toISOString(),
+    });
 
     // 隐藏旧结果
     const resultPanel = document.getElementById("experience-result-panel");
     if (resultPanel) resultPanel.classList.add("is-hidden");
 
     try {
-      const response = await fetch("/api/experience-library/check", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ source_dirs: sourceDirs }),
+      const requestStartedAt = performance.now();
+      let result = null;
+      let streamError = null;
+
+      await fetchSSE("/api/experience-library/check/stream", { source_dirs: sourceDirs }, (event) => {
+        console.info("[experience-check] stream event", event);
+        if (event.type === "log") {
+          if (event.message) appendExperienceLog(event.message);
+          return;
+        }
+
+        if (event.type === "progress") {
+          if (event.message) appendExperienceLog(event.message);
+          const pct = Math.max(5, Math.min(95, Number(event.pct) || 5));
+          const checked = Number(event.checked) || 0;
+          const total = Number(event.total) || 0;
+          setText(
+            "experience-progress-label",
+            total > 0 ? `校验进度：${checked}/${total}` : "校验进度：服务端执行中"
+          );
+          setText("experience-progress-value", `${pct}%`);
+          if (fill) fill.style.width = `${pct}%`;
+          return;
+        }
+
+        if (event.type === "result") {
+          result = event;
+          return;
+        }
+
+        if (event.type === "error") {
+          streamError = new Error(event.message || "检查失败");
+        }
       });
-      if (!response.ok) throw new Error(`HTTP ${response.status}`);
-      const result = await response.json();
-      if (result.status !== "ok") throw new Error(result.message || "检查失败");
+
+      console.info("[experience-check] stream completed", {
+        elapsedMs: Math.round(performance.now() - requestStartedAt),
+      });
+
+      if (streamError) throw streamError;
+      if (!result || result.status !== "ok") throw new Error("检查失败");
+
+      console.info("[experience-check] payload", result);
 
       latestExperienceCheckPath = result.artifacts?.normalized_json_path || "";
       if (latestExperienceCheckPath && !latestImportedReports.some(r => r.normalizedJsonPath === latestExperienceCheckPath)) {
@@ -1798,17 +1840,21 @@ function setupMultiSelectTags() {
       if (chip) { chip.textContent = `完成 · ${issueCount} 条问题`; chip.className = "agent-status-tag done"; }
       if (card) { card.classList.remove("active", "error"); card.classList.add("done"); }
 
-      (result.logs || []).forEach((line) => appendLogLine(logContainer, line));
+      (result.logs || []).forEach((line) => appendExperienceLog(line));
       renderExperienceCheckResult(result.issues || []);
       updateAnalysisSummary();
     } catch (error) {
+      console.error("[experience-check] failed", error);
       setText("experience-progress-label", "校验进度：校验失败");
       setText("experience-progress-value", "0%");
       if (fill) fill.style.width = "0%";
       if (chip) { chip.textContent = "失败"; chip.className = "agent-status-tag error"; }
       if (card) { card.classList.remove("active", "done"); card.classList.add("error"); }
-      appendLogLine(logContainer, `错误：${error.message}`);
+      appendExperienceLog(`错误：${error.message}`);
     } finally {
+      console.info("[experience-check] request end", {
+        finishedAt: new Date().toISOString(),
+      });
       if (button) button.disabled = false;
     }
   }

@@ -11,10 +11,10 @@ from pathlib import Path
 from typing import Any, Callable, Generator
 
 from langchain_agentic_search.artifacts import AgenticSearchRun
+from langchain_agentic_search.config import CONFIG_PATH, load_llm_settings, load_runtime_paths
 from langchain_agentic_search.filesystem import DEFAULT_SOURCE_EXTENSIONS
 from langchain_agentic_search.persistence import persist_run_outputs
 from langchain_agentic_search.pipeline import run_agentic_search_with_artifacts
-from requirement_consistency_checker import CONFIG_PATH, load_llm_settings, load_runtime_paths
 from utils.requirement_doc_parser import parse_requirement_doc
 
 

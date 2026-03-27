@@ -2,7 +2,10 @@
 from __future__ import annotations
 
 import json
-from dataclasses import asdict
+import logging
+import time
+from collections.abc import Generator
+from dataclasses import asdict, dataclass
 from datetime import datetime
 from pathlib import Path
 
@@ -25,6 +28,7 @@ from services import (
 
 
 BASE_DIR = Path(__file__).resolve().parent
+WEB_DIR = BASE_DIR / "web"
 GENERATED_ROOT = BASE_DIR / "generated"
 GENERATED_FILES = GENERATED_ROOT / "files"
 GENERATED_REPORTS = GENERATED_ROOT / "reports"
@@ -32,6 +36,12 @@ GENERATED_REPORTS = GENERATED_ROOT / "reports"
 for directory in (GENERATED_ROOT, GENERATED_FILES, GENERATED_REPORTS):
     directory.mkdir(parents=True, exist_ok=True)
 
+logging.basicConfig(
+    level=logging.INFO,
+    format="%(asctime)s %(levelname)s [%(name)s] %(message)s",
+)
+from services.experience_library import ExperienceEntry
+logger = logging.getLogger("code_review_agent")
 
 app = FastAPI(title="Code Review Agent")
 app.add_middleware(
@@ -44,9 +54,35 @@ app.add_middleware(
 
 app.mount("/generated-files", StaticFiles(directory=GENERATED_FILES), name="generated-files")
 app.mount("/generated-reports", StaticFiles(directory=GENERATED_REPORTS), name="generated-reports")
-app.mount("/static", StaticFiles(directory=BASE_DIR), name="static")
+app.mount("/static", StaticFiles(directory=WEB_DIR), name="static")
 
 SUPPORTED_COMMERCIAL_IMPORTERS = set(commercial_import_registry.list_supported_tools())
+
+
+@app.middleware("http")
+async def log_requests(request, call_next):
+    start = time.perf_counter()
+    logger.info("HTTP %s %s started", request.method, request.url.path)
+    try:
+        response = await call_next(request)
+    except Exception:
+        elapsed_ms = round((time.perf_counter() - start) * 1000)
+        logger.exception(
+            "HTTP %s %s failed after %sms",
+            request.method,
+            request.url.path,
+            elapsed_ms,
+        )
+        raise
+    elapsed_ms = round((time.perf_counter() - start) * 1000)
+    logger.info(
+        "HTTP %s %s completed status=%s elapsed=%sms",
+        request.method,
+        request.url.path,
+        response.status_code,
+        elapsed_ms,
+    )
+    return response
 
 
 @app.on_event("startup")
@@ -103,6 +139,15 @@ class ExperienceCheckRequest(BaseModel):
 
 # ---------- 工具函数 ----------
 
+@dataclass
+class ExperienceCheckPreparation:
+    source_dirs: list[str]
+    entries: list[ExperienceEntry]
+    logs: list[str]
+
+def _sse(payload: dict) -> str:
+    return f"data: {json.dumps(payload, ensure_ascii=False)}\n\n"
+
 def normalize_tool_name(tool: str) -> str:
     return tool.strip().lower().replace("_", "-")
 
@@ -150,6 +195,44 @@ def build_artifacts_payload(
     return artifacts
 
 
+def _prepare_experience_check(
+    request: ExperienceCheckRequest,
+) -> tuple[ExperienceCheckPreparation, str]:
+    cleaned_dirs = [d.strip() for d in request.source_dirs if d.strip()]
+    logger.info("Experience check requested. source_dirs=%s", cleaned_dirs)
+    logs = [f"经验库检查请求，源码目录数: {len(cleaned_dirs)}"]
+    if not cleaned_dirs:
+        logs.append("未提供源码目录。")
+        logger.warning("Experience check rejected: no source directories")
+        return ExperienceCheckPreparation([], [], logs), "请提供至少一个源码目录。"
+
+    missing = [d for d in cleaned_dirs if not Path(d).is_dir()]
+    if missing:
+        logs.extend([f"目录不存在: {d}" for d in missing])
+        logger.warning("Experience check rejected: missing directories=%s", missing)
+        return ExperienceCheckPreparation([], [], logs), "一个或多个源码目录不存在。"
+
+    entries = experience_library.list_entries()
+    if not entries:
+        logs.append("经验库为空，请先添加条目。")
+        logger.warning("Experience check rejected: experience library is empty")
+        return ExperienceCheckPreparation(cleaned_dirs, [], logs), "经验库为空，请先添加条目。"
+
+    return ExperienceCheckPreparation(cleaned_dirs, entries, logs), ""
+
+
+def _merge_unique_logs(*groups: list[str]) -> list[str]:
+    merged: list[str] = []
+    seen: set[str] = set()
+    for group in groups:
+        for line in group:
+            if line in seen:
+                continue
+            seen.add(line)
+            merged.append(line)
+    return merged
+
+
 def build_import_artifacts_payload(task_id: str, normalized_json_path: Path) -> dict[str, str]:
     return {
         "task_id": task_id,
@@ -170,17 +253,7 @@ def no_cache_file_response(path: Path, media_type: str | None = None) -> FileRes
 
 @app.get("/")
 def index() -> FileResponse:
-    return no_cache_file_response(BASE_DIR / "index.html")
-
-
-@app.get("/app.js")
-def app_js() -> FileResponse:
-    return no_cache_file_response(BASE_DIR / "app.js", media_type="application/javascript")
-
-
-@app.get("/styles.css")
-def styles() -> FileResponse:
-    return no_cache_file_response(BASE_DIR / "styles.css", media_type="text/css")
+    return no_cache_file_response(WEB_DIR / "index.html")
 
 
 @app.get("/health")
@@ -365,21 +438,9 @@ def get_experience_library() -> JSONResponse:
 
 @app.post("/api/experience-library/check")
 def run_experience_check(request: ExperienceCheckRequest) -> JSONResponse:
-    cleaned_dirs = [d.strip() for d in request.source_dirs if d.strip()]
-    logs = [f"经验库检查请求，源码目录数: {len(cleaned_dirs)}"]
-    if not cleaned_dirs:
-        logs.append("未提供源码目录。")
-        return JSONResponse({"status": "error", "message": "请提供至少一个源码目录。", "logs": logs})
-
-    missing = [d for d in cleaned_dirs if not Path(d).is_dir()]
-    if missing:
-        logs.extend([f"目录不存在: {d}" for d in missing])
-        return JSONResponse({"status": "error", "message": "一个或多个源码目录不存在。", "logs": logs})
-
-    entries = experience_library.list_entries()
-    if not entries:
-        logs.append("经验库为空，请先添加条目。")
-        return JSONResponse({"status": "error", "message": "经验库为空，请先添加条目。", "logs": logs})
+    preparation, error_message = _prepare_experience_check(request)
+    if error_message:
+        return JSONResponse({"status": "error", "message": error_message, "logs": preparation.logs})
 
     task_id = datetime.now().strftime("%Y%m%d_%H%M%S")
     progress_logs: list[str] = []
@@ -388,42 +449,70 @@ def run_experience_check(request: ExperienceCheckRequest) -> JSONResponse:
         message = payload.get("message")
         if isinstance(message, str) and message.strip():
             progress_logs.append(message.strip())
+            logger.info("Experience check progress: %s", message.strip())
 
     try:
         result = experience_checker.run_check(
-            source_dirs=cleaned_dirs,
-            entries=entries,
+            source_dirs=preparation.source_dirs,
+            entries=preparation.entries,
             generated_files_dir=GENERATED_FILES,
             task_id=task_id,
             progress_callback=progress_callback,
         )
     except Exception as exc:
-        logs.extend(progress_logs)
-        logs.append(f"经验库检查失败: {exc}")
+        logs = _merge_unique_logs(preparation.logs, progress_logs, [f"经验库检查失败: {exc}"])
+        logger.exception("Experience check failed")
         return JSONResponse({"status": "error", "message": str(exc), "logs": logs})
 
-    logs.extend(progress_logs)
-    logs.extend(result.logs)
+    logs = _merge_unique_logs(preparation.logs, progress_logs, result.logs)
+    logger.info(
+        "Experience check completed. checked_files=%s issues=%s report=%s",
+        result.checked_files,
+        len(result.issues),
+        result.normalized_json_path,
+    )
+    payload = experience_checker.serialize_result(result)
     return JSONResponse(
         {
             "status": "ok",
             "message": f"经验库检查完成，共发现 {len(result.issues)} 个问题。",
-            "summary": {
-                "checked_files": result.checked_files,
-                "entries_checked": result.entries_checked,
-                "issue_count": len(result.issues),
-            },
-            "artifacts": {
-                "normalized_json_path": result.normalized_json_path,
-                "normalized_json_url": (
-                    f"/generated-files/{Path(result.normalized_json_path).name}"
-                    if result.normalized_json_path
-                    else ""
-                ),
-            },
-            "issues": [asdict(issue) for issue in result.issues[:200]],
+            **payload,
             "logs": logs,
         }
+    )
+
+
+@app.post("/api/experience-library/check/stream")
+def run_experience_check_stream(request: ExperienceCheckRequest) -> StreamingResponse:
+    preparation, error_message = _prepare_experience_check(request)
+
+    def _err() -> Generator[str, None, None]:
+        for line in (preparation.logs if preparation else []):
+            yield _sse({"type": "log", "message": line})
+        yield _sse({"type": "error", "message": error_message or "经验库检查失败"})
+        yield _sse({"type": "done"})
+
+    if error_message:
+        return StreamingResponse(_err(), media_type="text/event-stream")
+
+    task_id = datetime.now().strftime("%Y%m%d_%H%M%S")
+
+    def _stream() -> Generator[str, None, None]:
+        for line in preparation.logs:
+            yield _sse({"type": "log", "message": line})
+        yield _sse({"type": "progress", "message": "开始经验智能校验", "pct": 5})
+        for event in experience_checker.stream_check(
+            source_dirs=preparation.source_dirs,
+            entries=preparation.entries,
+            generated_files_dir=GENERATED_FILES,
+            task_id=task_id,
+        ):
+            yield _sse(event)
+
+    return StreamingResponse(
+        _stream(),
+        media_type="text/event-stream",
+        headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"},
     )
 
 
@@ -493,7 +582,7 @@ def parse_design_api(request: ParseDocRequest) -> JSONResponse:
         result = doc_parse_agent.parse_document(
             filename=request.filename,
             content_b64=request.content_b64,
-            agent_key="design_description",
+            agent_key="design__parse",
         )
         return JSONResponse(result)
     except Exception as exc:
@@ -510,7 +599,7 @@ def parse_design_stream(request: ParseDocRequest) -> StreamingResponse:
         doc_parse_agent.parse_document_stream(
             filename=request.filename,
             content_b64=request.content_b64,
-            agent_key="design_description",
+            agent_key="design__parse",
         ),
         media_type="text/event-stream",
         headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"},

@@ -3,7 +3,16 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 from typing import Any
 
-from requirement_consistency_checker import ConsistencyResult
+
+@dataclass
+class ConsistencyResult:
+    req_id: str
+    title: str
+    status: str
+    confidence: str
+    evidence: str
+    source_files: list[str]
+    detail: str
 
 
 @dataclass

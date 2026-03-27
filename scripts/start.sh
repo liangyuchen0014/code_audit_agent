@@ -1,10 +1,19 @@
 #!/usr/bin/env bash
-# 启动服务脚本
+set -euo pipefail
 
-# 激活虚拟环境
-if [ -f "../.venv/Scripts/activate" ]; then
-    source ../.venv/Scripts/activate
-fi
+MODE="${1:-bg}"
 
-# 启动 FastAPI 服务
-python ../server.py
+case "$MODE" in
+  status)
+    python "$(dirname "$0")/manage.py" status
+    ;;
+  stop)
+    python "$(dirname "$0")/manage.py" stop
+    ;;
+  help)
+    python "$(dirname "$0")/manage.py" start --help
+    ;;
+  *)
+    python "$(dirname "$0")/manage.py" start "$MODE"
+    ;;
+esac

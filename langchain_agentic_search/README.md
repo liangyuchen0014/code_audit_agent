@@ -1,10 +1,11 @@
 # LangChain Agentic Search 说明
 
 这个目录实现了基于 LangChain 的 Agentic search 流程，用于让大模型围绕单条需求在目标代码仓库中自主搜索文件、查看代码、汇总结论，并输出结构化结果、日志、token 统计和持久化产物。
-# run agentic search
+
+## 运行方式
+
 ```
-conda activate repomap-base
-powershell -ExecutionPolicy Bypass -File ..\run_agentic_search.ps1
+.venv\Scripts\python.exe ..\requirement_consistency_checker_agentic.py --target-root D:/your/codebase/root
 ```
 
 ## 目录结构与代码作用
