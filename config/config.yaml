@@ -3,7 +3,7 @@ source_dirs:
   - "D:\\All_Programs\\embed_code_demo\\code\\src"
 
 llm_settings:
-  api_key: "sk-299c8abe3f1a49938431de635880b288"
+  api_key: ""
   model: "deepseek-chat"
   base_url: "https://api.deepseek.com"
   temperature: 1
