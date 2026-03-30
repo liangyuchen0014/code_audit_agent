@@ -8,7 +8,7 @@ from dataclasses import dataclass
 
 @dataclass(frozen=True)
 class LLMSettings:
-    api_key: str = os.getenv("LLM_API_KEY", "sk-0f60f6ea796f4b9489064cbcec419069")
+    api_key: str = os.getenv("LLM_API_KEY", "")
     model: str = os.getenv("LLM_MODEL", "deepseek-reasoner")
     base_url: str = os.getenv("LLM_BASE_URL", "https://api.deepseek.com/v1")
     temperature: float = float(os.getenv("LLM_TEMPERATURE", "1"))
